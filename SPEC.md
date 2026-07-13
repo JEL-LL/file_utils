@@ -17,9 +17,9 @@ Each spawned process instance is unique to one agent/session. In-memory state (e
 ## Package Management
 
 Managed with **uv**. The project has a `pyproject.toml` so it can be:
-- Published to GitHub and called anywhere with `uvx --from git+https://github.com/<org>/file_utils.git file-utils`
+- Published to GitHub and called anywhere with `uvx --from git+https://github.com/JEL-LL/file_utils.git file-utils`
 - Run directly from a working copy: `uv run server.py`
-- Installed into a local venv: `uv pip install "git+https://github.com/<org>/file_utils.git"`
+- Installed into a local venv: `uv pip install "git+https://github.com/JEL-LL/file_utils.git"`
 
 No `requirements.txt` — `pyproject.toml` is the single source of truth for dependencies.
 

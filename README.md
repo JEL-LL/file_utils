@@ -87,7 +87,7 @@ environment, and run the `file-utils` entry point — exactly like `npx`.
 From a published GitHub repo:
 
 ```cmd
-uvx --from git+https://github.com/<org>/file_utils.git file-utils
+uvx --from git+https://github.com/JEL-LL/file_utils.git file-utils
 ```
 
 Only **committed** content is used (it clones from the repo), so commit and
@@ -97,7 +97,7 @@ commits.
 ### Install into a local venv
 
 ```cmd
-uv pip install "git+https://github.com/<org>/file_utils.git"
+uv pip install "git+https://github.com/JEL-LL/file_utils.git"
 ```
 
 ### Run the tests
@@ -123,7 +123,7 @@ gets the tool without a local checkout. Add this to your global
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/<org>/file_utils.git",
+        "git+https://github.com/JEL-LL/file_utils.git",
         "file-utils"
       ],
       "alwaysAllow": []
@@ -178,4 +178,7 @@ discipline.
 
 ## License
 
-MIT.
+Licensed under the [MIT License](LICENSE). Copyright (c) 2026 LaserLinc Inc.
+
+Authored by Joshua Lansford. Released as open source with the permission of
+LaserLinc Inc.
