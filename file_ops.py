@@ -473,7 +473,7 @@ def resolve_anchor(
     encoding: str,
     *,
     occurrence: int = 1,
-    total: int = 1,
+    total: Optional[int] = 1,
     label: str = "anchor",
     start_after_line: int = 0,
     scope_description: str = "in file",
@@ -485,9 +485,16 @@ def resolve_anchor(
     count. If there are no matches at all, raise ``ANCHOR_NOT_FOUND``. The
     selected line is the ``occurrence``-th match (1-based).
 
+    When ``total`` is ``None`` the ambiguity guard is skipped entirely: any
+    number of matches is accepted and the ``occurrence``-th match is selected.
+    This is used by ``to_anchor`` so callers are not forced to supply a total
+    for the trailing anchor. The ``occurrence`` must still exist, otherwise
+    ``ANCHOR_NOT_FOUND`` is raised reporting the real count.
+
     Args:
         occurrence: Which match to select (1-based). Default 1.
-        total: Expected total number of matches. Default 1.
+        total: Expected total number of matches, or ``None`` to skip the
+            ambiguity guard. Default 1.
         label: Used in error messages (e.g. ``"from_anchor"``).
         start_after_line: For ``to_anchor`` — only count matches strictly after
             this resolved start line.
@@ -505,17 +512,22 @@ def resolve_anchor(
         raise ContextReadError(
             "INVALID_PARAMETERS", f"{label} must be a non-empty string."
         )
-    if occurrence < 1 or total < 1:
+    if occurrence < 1:
         raise ContextReadError(
             "INVALID_PARAMETERS",
-            f"{label}_occurrence and {label}_total must be >= 1 "
-            f"(got occurrence={occurrence}, total={total}).",
+            f"{label}_occurrence must be >= 1 (got occurrence={occurrence}).",
         )
-    if occurrence > total:
-        raise ContextReadError(
-            "INVALID_PARAMETERS",
-            f"{label}_occurrence ({occurrence}) cannot exceed {label}_total ({total}).",
-        )
+    if total is not None:
+        if total < 1:
+            raise ContextReadError(
+                "INVALID_PARAMETERS",
+                f"{label}_total must be >= 1 (got total={total}).",
+            )
+        if occurrence > total:
+            raise ContextReadError(
+                "INVALID_PARAMETERS",
+                f"{label}_occurrence ({occurrence}) cannot exceed {label}_total ({total}).",
+            )
 
     matches = _find_anchor_lines(
         index, anchor, encoding, start_after_line=start_after_line
@@ -529,6 +541,20 @@ def resolve_anchor(
             anchor=anchor,
             found=0,
         )
+
+    if total is None:
+        # Ambiguity guard skipped: accept any count, select the requested
+        # occurrence. The occurrence must exist within the matches found.
+        if occurrence > found:
+            raise ContextReadError(
+                "ANCHOR_NOT_FOUND",
+                f"{label} {anchor!r} occurrence {occurrence} not found "
+                f"{scope_description} ({found} match(es) present).",
+                anchor=anchor,
+                found=found,
+                requested_occurrence=occurrence,
+            )
+        return matches[occurrence - 1]
 
     if found != total:
         raise ContextReadError(
@@ -554,7 +580,7 @@ def resolve_anchor_span(
     from_anchor_occurrence: int = 1,
     from_anchor_total: int = 1,
     to_anchor_occurrence: int = 1,
-    to_anchor_total: int = 1,
+    to_anchor_total: Optional[int] = None,
 ) -> tuple[int, int, Optional[str]]:
     """Resolve an anchor-addressed span to ``(from_line, to_line, to_anchor_matched)``.
 
@@ -802,7 +828,7 @@ def resolve_span(
     from_anchor_occurrence: int = 1,
     from_anchor_total: int = 1,
     to_anchor_occurrence: int = 1,
-    to_anchor_total: int = 1,
+    to_anchor_total: Optional[int] = None,
     from_line: Optional[int] = None,
     to_line: Optional[int] = None,
 ) -> ResolvedSpan:
@@ -933,7 +959,7 @@ def read_file_range(
     from_anchor_occurrence: int = 1,
     from_anchor_total: int = 1,
     to_anchor_occurrence: int = 1,
-    to_anchor_total: int = 1,
+    to_anchor_total: Optional[int] = None,
     from_line: Optional[int] = None,
     to_line: Optional[int] = None,
     encoding: str = "utf-8",
@@ -955,6 +981,10 @@ def read_file_range(
         from_anchor / to_anchor: Anchor-addressed span endpoints.
         from_anchor_occurrence / from_anchor_total / to_anchor_occurrence /
             to_anchor_total: Progressive-disclosure occurrence/total guards.
+            ``to_anchor_total`` defaults to ``None``, which skips the ambiguity
+            guard for the trailing anchor (any number of matches is accepted and
+            the ``to_anchor_occurrence``-th match after the start is selected);
+            supply an explicit value to re-enable the guard.
         from_line / to_line: Line-number-addressed span endpoints (negative
             indexing supported). Mutually exclusive with the matching anchor.
         encoding: File encoding (default ``utf-8``; ``utf-8-sig`` strips a BOM).
@@ -1034,7 +1064,7 @@ def edit_file_range(
     from_anchor_occurrence: int = 1,
     from_anchor_total: int = 1,
     to_anchor_occurrence: int = 1,
-    to_anchor_total: int = 1,
+    to_anchor_total: Optional[int] = None,
     from_line: Optional[int] = None,
     to_line: Optional[int] = None,
     expected_content_hash: Optional[str] = None,
@@ -1064,6 +1094,10 @@ def edit_file_range(
         from_anchor / to_anchor: Anchor-addressed span endpoints.
         from_anchor_occurrence / from_anchor_total / to_anchor_occurrence /
             to_anchor_total: Progressive-disclosure occurrence/total guards.
+            ``to_anchor_total`` defaults to ``None``, which skips the ambiguity
+            guard for the trailing anchor (any number of matches is accepted and
+            the ``to_anchor_occurrence``-th match after the start is selected);
+            supply an explicit value to re-enable the guard.
         from_line / to_line: Line-number-addressed span endpoints (negative
             indexing supported). Mutually exclusive with the matching anchor.
         expected_content_hash: Optional SHA-256 hex digest of the span's current

@@ -94,7 +94,9 @@ The tool uses a **progressive-disclosure** model. Defaults of `occurrence = 1` a
 | `from_anchor_occurrence` | 1 | Which occurrence to use (1-based, whole-file count) |
 | `from_anchor_total` | 1 | Expected total occurrences in the whole file |
 | `to_anchor_occurrence` | 1 | Which occurrence to use (1-based, counted **after the resolved start line**) |
-| `to_anchor_total` | 1 | Expected total occurrences **after the resolved start line** |
+| `to_anchor_total` | *(none)* | Expected total occurrences **after the resolved start line**. Optional — see the note below. |
+
+> **Trailing-anchor total is optional.** Unlike `from_anchor_total` (which defaults to `1` and always enforces the ambiguity guard), `to_anchor_total` has **no default**. When it is omitted, the ambiguity guard for the trailing anchor is **skipped entirely**: any number of matches after the start is accepted and the `to_anchor_occurrence`-th match (default: the first match after the start, i.e. the one nearest the start) is selected. The selected occurrence must still exist — if it does not, `ANCHOR_NOT_FOUND` is returned reporting the real count. Supplying an explicit `to_anchor_total` re-enables the guard exactly as before (a mismatch is `ANCHOR_AMBIGUOUS`).
 
 > **Resolution order:** `from_anchor` is fully resolved before `to_anchor` is evaluated. You will not see `to_anchor` errors until all `from_anchor` errors are resolved.
 
@@ -128,7 +130,7 @@ Read a contiguous span of a file, addressed either by **anchors** (primary) or b
 | `from_anchor_occurrence` | integer | no | Which occurrence of `from_anchor` to use (default: 1) |
 | `from_anchor_total` | integer | no | Expected total occurrences in the file (default: 1) |
 | `to_anchor_occurrence` | integer | no | Which occurrence of `to_anchor` after the start to use (default: 1) |
-| `to_anchor_total` | integer | no | Expected total occurrences of `to_anchor` after the start (default: 1) |
+| `to_anchor_total` | integer | no | Expected total occurrences of `to_anchor` after the start. **Optional, no default:** if omitted, the ambiguity guard is skipped and the `to_anchor_occurrence`-th match after the start is selected; supply a value to re-enable the guard. |
 | `from_line` | integer | no | 1-based line number to start from. Supports negative indexing (see [Line Numbering and Span Model](#line-numbering-and-span-model)): `-1` = last line, `-20` = 20th from end. Mutually exclusive with `from_anchor`. |
 | `to_line` | integer | no | 1-based line number to stop at, inclusive. Supports negative indexing: `-1` = last line. Example: `from_line=-20, to_line=-1` reads the last 20 lines. Mutually exclusive with `to_anchor`. |
 | `encoding` | string | no | File encoding. Default: `utf-8`. Pass `utf-8-sig` to strip a BOM. |
@@ -178,7 +180,7 @@ Replace a contiguous span of a file with new content, addressed by **anchors** (
 | `from_anchor_occurrence` | integer | no | Default: 1 |
 | `from_anchor_total` | integer | no | Default: 1 |
 | `to_anchor_occurrence` | integer | no | Default: 1 |
-| `to_anchor_total` | integer | no | Default: 1 |
+| `to_anchor_total` | integer | no | Optional, no default. If omitted, the ambiguity guard is skipped and the `to_anchor_occurrence`-th match after the start is selected; supply a value to re-enable the guard. |
 | `from_line` | integer | no | Fallback: 1-based start line. Supports negative indexing. Mutually exclusive with `from_anchor`. |
 | `to_line` | integer | no | Fallback: 1-based end line (inclusive). Supports negative indexing. Mutually exclusive with `to_anchor`. |
 | `expected_content_hash` | string | no | SHA-256 hex digest of the span's current content (as returned by `read_file_range`). If provided and the current span does not match, the edit is **rejected** with a `HASH_MISMATCH` error. |

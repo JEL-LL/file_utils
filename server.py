@@ -90,8 +90,12 @@ _SPAN_ANCHOR_PROPS: dict[str, Any] = {
     },
     "to_anchor_total": {
         "type": "integer",
-        "description": "Expected total occurrences of to_anchor after the start.",
-        "default": 1,
+        "description": (
+            "Expected total occurrences of to_anchor after the start. Optional: "
+            "if omitted, the ambiguity guard is skipped and the "
+            "to_anchor_occurrence-th match after the start is selected. Supply a "
+            "value to re-enable the guard (ANCHOR_AMBIGUOUS on mismatch)."
+        ),
     },
     "from_line": {
         "type": "integer",
