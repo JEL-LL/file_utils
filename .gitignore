@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# uv / virtual environments
+.venv/
+
+# Note: uv.lock IS committed. As an application (not a library), pinning the
+# exact resolved dependency versions gives everyone reproducible, identical
+# setups (`uv sync` restores this exact environment).

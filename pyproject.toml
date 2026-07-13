@@ -1,0 +1,33 @@
+[project]
+name = "file-utils"
+version = "0.1.0"
+description = "Anchor-based file reading and editing MCP server for large text files"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "mcp>=1.0.0",
+]
+
+[project.scripts]
+file-utils = "server:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+# This project is laid out as flat top-level modules (server.py, file_ops.py)
+# rather than a package directory, so tell hatchling exactly what to include.
+include = [
+    "server.py",
+    "file_ops.py",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
