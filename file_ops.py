@@ -1482,3 +1482,138 @@ def append_to_file(
     return response
 
 
+
+# ---------------------------------------------------------------------------
+# Tool 6: strip_conflict_markers
+# ---------------------------------------------------------------------------
+
+# The three standard two-way Git conflict marker prefixes (7 characters each).
+_CONFLICT_MARKER_OPEN = "<<<<<<<" 
+_CONFLICT_MARKER_SEP = "======="
+_CONFLICT_MARKER_CLOSE = ">>>>>>>"
+
+
+def strip_conflict_markers(
+    path: str,
+    *,
+    project_root: Optional[str] = None,
+    encoding: str = "utf-8",
+    session: SessionState = SESSION,
+) -> dict[str, object]:
+    """Remove all Git merge conflict markers from a file in one operation.
+
+    Implements SPEC.md "strip_conflict_markers".  Scans every line of the file
+    and removes lines that start with ``<<<<<<<``, ``=======``, or ``>>>>>>>``.
+    Both sides of each conflict (ours + theirs) are kept; only the marker lines
+    themselves are stripped.
+
+    The file is rewritten atomically (temp file -> ``fsync`` -> atomic rename).
+    If no conflict markers are found the file is **not** rewritten and the
+    response indicates zero conflicts resolved.
+
+    Args:
+        path: Absolute or workspace-relative path to the file.
+        project_root: Optional root to set/remember for relative-path resolution.
+        encoding: File encoding (default ``utf-8``).
+
+    Returns:
+        A response dict matching the spec (``success``, ``conflicts_resolved``,
+        ``marker_lines``, ``original_total_lines``, ``new_total_lines``, and
+        ``warnings`` -- omitted entirely when empty).
+
+    Raises:
+        ContextReadError: ``FILE_NOT_FOUND`` / ``INVALID_PARAMETERS`` from path
+            resolution; ``ENCODING_ERROR`` from encoding; ``WRITE_ERROR`` from
+            the atomic write.
+    """
+    resolved_path = resolve_path(path, project_root, session=session)
+    index = LineIndex.from_path(resolved_path)
+    original_total_lines = index.line_count
+
+    # Decode lines for marker detection.
+    try:
+        text = index.raw.decode(encoding)
+    except (UnicodeDecodeError, LookupError) as exc:
+        raise ContextReadError(
+            "ENCODING_ERROR",
+            f"Cannot decode {resolved_path} with encoding {encoding!r}: {exc}",
+            path=resolved_path,
+        ) from exc
+
+    # Split into lines preserving terminators so we can reconstruct exactly.
+    # We iterate over the LineIndex entries to get each raw line.
+    kept_lines: list[bytes] = []
+    open_lines: list[int] = []   # 1-based line numbers of <<<<<<< markers
+    sep_lines: list[int] = []    # 1-based line numbers of ======= markers
+    close_lines: list[int] = []  # 1-based line numbers of >>>>>>> markers
+
+    for i in range(original_total_lines):
+        line_bytes = index.raw[index.line_starts[i]:index.line_ends[i]]
+        # Decode just this line for prefix checking.  We already validated the
+        # full file decodes, so per-line decode should not fail.
+        line_text = line_bytes.decode(encoding)
+        line_num = i + 1  # 1-based
+
+        if line_text.startswith(_CONFLICT_MARKER_OPEN):
+            open_lines.append(line_num)
+        elif line_text.startswith(_CONFLICT_MARKER_SEP):
+            sep_lines.append(line_num)
+        elif line_text.startswith(_CONFLICT_MARKER_CLOSE):
+            close_lines.append(line_num)
+        else:
+            kept_lines.append(line_bytes)
+
+    total_markers = len(open_lines) + len(sep_lines) + len(close_lines)
+
+    # If nothing to strip, return early without rewriting.
+    if total_markers == 0:
+        response: dict[str, object] = {
+            "success": True,
+            "conflicts_resolved": 0,
+            "marker_lines": {
+                "<<<<<<<": [],
+                "=======": [],
+                ">>>>>>>": [],
+            },
+            "original_total_lines": original_total_lines,
+            "new_total_lines": original_total_lines,
+        }
+        return response
+
+    # Reassemble the file from kept lines.
+    new_raw = b"".join(kept_lines)
+    atomic_write(resolved_path, new_raw)
+
+    new_total_lines = LineIndex.from_bytes(new_raw).line_count
+
+    # Determine conflicts_resolved as the count of <<<<<<< markers (one per
+    # conflict block in a well-formed file).
+    conflicts_resolved = len(open_lines)
+
+    # Build warnings for unbalanced markers.
+    warnings: list[str] = []
+    if len(open_lines) != len(close_lines):
+        warnings.append(
+            f"Unbalanced markers: {len(open_lines)} <<<<<<< vs "
+            f"{len(close_lines)} >>>>>>>."
+        )
+    if len(open_lines) != len(sep_lines):
+        warnings.append(
+            f"Unbalanced markers: {len(open_lines)} <<<<<<< vs "
+            f"{len(sep_lines)} =======."
+        )
+
+    response = {
+        "success": True,
+        "conflicts_resolved": conflicts_resolved,
+        "marker_lines": {
+            "<<<<<<<": open_lines,
+            "=======": sep_lines,
+            ">>>>>>>": close_lines,
+        },
+        "original_total_lines": original_total_lines,
+        "new_total_lines": new_total_lines,
+    }
+    if warnings:
+        response["warnings"] = warnings
+    return response

@@ -1,9 +1,9 @@
 # file_utils MCP — Implementation TODO
 
 Derived from [`SPEC.md`](SPEC.md). Steps are ordered so each builds on the last:
-project scaffolding → shared core logic → the five tools → server wiring →
+project scaffolding → shared core logic → the six tools → server wiring →
 verification tests. Most of the heavy lifting lives in shared helpers, so the
-five tools themselves are thin once the core is in place.
+tools themselves are thin once the core is in place.
 
 ---
 
@@ -88,7 +88,7 @@ These are shared by every tool; build and unit-test them before wiring tools.
 ## Phase 7 — Server wiring (`server.py`)
 
 - [x] Initialize the MCP stdio server using the `mcp` SDK
-- [x] Register all five tools with JSON schemas matching the spec parameter tables
+- [x] Register all six tools with JSON schemas matching the spec parameter tables
 - [x] Route the optional `project_root` parameter into shared session state on every call
 - [x] Map raised core errors → structured MCP error responses with the spec's error codes
 - [x] `main()` entry point for `python server.py` / `uvx` / `uv run`
@@ -114,3 +114,18 @@ Targets the spec's edge cases, not just happy paths.
 ## Phase 9 — Docs
 
 - [x] Write [`README.md`](README.md): setup, `uv`/`uvx` usage, and the VS Code / Kilo Code `mcpServers` config snippet from the spec
+
+## Phase 10 — Tool: `strip_conflict_markers`
+
+- [x] Add spec section to [`SPEC.md`](SPEC.md) (tool 6)
+- [x] Implement `strip_conflict_markers` in [`file_ops.py`](file_ops.py)
+  - Scan lines for `<<<<<<<`, `=======`, `>>>>>>>` prefixes
+  - Remove marker lines, keep both sides (ours + theirs)
+  - Atomic write (skip if no markers found)
+  - Warn on unbalanced marker counts
+- [x] Wire up in [`server.py`](server.py) (tool definition + dispatch)
+- [x] Tests in [`tests/test_strip_conflict_markers.py`](tests/test_strip_conflict_markers.py) (12 tests)
+  - Single conflict, multiple conflicts, no-op, CRLF, unbalanced markers,
+    marker-only file, empty file, branch-name suffixes, FILE_NOT_FOUND,
+    partial markers in middle of line
+- [x] Full suite green: `uv run --extra dev pytest` — 98 passed

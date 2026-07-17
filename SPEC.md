@@ -341,6 +341,64 @@ Append content to the end of a file. Pure byte concatenation — the caller supp
 
 ---
 
+### 6. `strip_conflict_markers`
+
+Remove all Git merge conflict markers from a file in a single operation, keeping both sides of every conflict (ours + theirs concatenated). This tool exists because conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`) are notoriously difficult for diff-based and string-matching editing tools to handle — the marker characters are often interpreted as patch syntax or require pixel-perfect targeting. A single call strips every marker and reports exactly where they were.
+
+Only standard two-way conflict markers are handled (not diff3 `|||||||` ancestor markers).
+
+#### Marker patterns
+
+A line is considered a conflict marker if it **starts with** one of these exact sequences:
+
+| Marker | Characters | Role |
+|--------|-----------|------|
+| `<<<<<<<` | 7 less-than signs | Start of conflict (ours) |
+| `=======` | 7 equals signs | Separator between ours and theirs |
+| `>>>>>>>` | 7 greater-than signs | End of conflict (theirs) |
+
+The remainder of the line (typically a space followed by a branch name) is ignored for matching purposes but the entire line is removed.
+
+#### Parameters
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `path` | string | yes | Absolute or workspace-relative path to the file |
+| `project_root` | string | no | Sets (and remembers) the project root for resolving relative paths |
+| `encoding` | string | no | File encoding. Default: `utf-8`. Pass `utf-8-sig` to strip a BOM. |
+
+#### Behavior
+
+1. Read the entire file into memory.
+2. Scan every line. If a line starts with `<<<<<<<`, `=======`, or `>>>>>>>`, record its 1-based line number and remove the line entirely.
+3. All non-marker lines (both "ours" and "theirs" content) are kept, concatenated in their original order.
+4. Write the result atomically (temp file → fsync → rename).
+5. If no conflict markers are found, the file is **not written** and the response indicates zero conflicts resolved.
+
+#### Response
+
+```json
+{
+  "success": true,
+  "conflicts_resolved": 3,
+  "marker_lines": {
+    "<<<<<<<": [10, 45, 102],
+    "=======": [15, 52, 110],
+    ">>>>>>>": [20, 58, 115]
+  },
+  "original_total_lines": 460,
+  "new_total_lines": 451
+}
+```
+
+- `conflicts_resolved` — number of complete conflict blocks removed (i.e. the count of `<<<<<<<` markers found, which should equal the count of `>>>>>>>` markers in a well-formed file).
+- `marker_lines` — object mapping each marker type to an array of 1-based line numbers where that marker was found (in the **original** file, before removal).
+- `original_total_lines` — total line count of the file before stripping.
+- `new_total_lines` — total line count of the file after stripping.
+- `warnings` — array of non-fatal advisory strings. **Omitted entirely when empty.** A warning is emitted if the marker counts are unbalanced (e.g. more `<<<<<<<` than `>>>>>>>`), which indicates a malformed conflict region.
+
+---
+
 ## Encoding Discipline
 
 - All files are opened with the specified encoding (default `utf-8`). Em-dashes (`—`, U+2014), curly quotes, and other non-ASCII characters round-trip correctly **for new content**.

@@ -5,9 +5,10 @@ stdio-based MCP server exposing anchor-based file reading and editing tools.
 Phase 7 wiring (see TODO.md / SPEC.md):
 
 - Initializes the MCP stdio server using the ``mcp`` SDK low-level ``Server``.
-- Registers all five tools (``read_file_range``, ``edit_file_range``,
-  ``insert_at``, ``prepend_to_file``, ``append_to_file``) with JSON schemas
-  matching the spec's parameter tables.
+- Registers all six tools (``read_file_range``, ``edit_file_range``,
+  ``insert_at``, ``prepend_to_file``, ``append_to_file``,
+  ``strip_conflict_markers``) with JSON schemas matching the spec's parameter
+  tables.
 - Routes the optional ``project_root`` parameter into shared session state on
   every call (handled by :mod:`file_ops`, which records it via ``resolve_path``).
 - Maps raised :class:`file_ops.ContextReadError` into structured MCP error
@@ -115,7 +116,7 @@ _SPAN_ANCHOR_PROPS: dict[str, Any] = {
 
 
 def _tool_definitions() -> list[types.Tool]:
-    """Return the five tool definitions with spec-matching JSON schemas."""
+    """Return the six tool definitions with spec-matching JSON schemas."""
     read_props: dict[str, Any] = {
         "path": _PATH_PROP,
         "project_root": _PROJECT_ROOT_PROP,
@@ -323,6 +324,25 @@ def _tool_definitions() -> list[types.Tool]:
                 "additionalProperties": False,
             },
         ),
+        types.Tool(
+            name="strip_conflict_markers",
+            description=(
+                "Remove all Git merge conflict markers (<<<<<<< , =======, "
+                ">>>>>>>) from a file in a single operation, keeping both sides "
+                "of every conflict. Reports which lines the markers were on and "
+                "how many conflicts were resolved. Writes atomically."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "path": _PATH_PROP,
+                    "project_root": _PROJECT_ROOT_PROP,
+                    "encoding": _ENCODING_PROP,
+                },
+                "required": ["path"],
+                "additionalProperties": False,
+            },
+        ),
     ]
 
 
@@ -335,12 +355,13 @@ _DISPATCH: dict[str, Callable[..., dict[str, object]]] = {
     "insert_at": file_ops.insert_at,
     "prepend_to_file": file_ops.prepend_to_file,
     "append_to_file": file_ops.append_to_file,
+    "strip_conflict_markers": file_ops.strip_conflict_markers,
 }
 
 
 @server.list_tools()
 async def list_tools() -> list[types.Tool]:
-    """Advertise the five file_utils tools to the host."""
+    """Advertise the six file_utils tools to the host."""
     return _tool_definitions()
 
 
