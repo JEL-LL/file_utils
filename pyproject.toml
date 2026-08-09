@@ -9,7 +9,14 @@ authors = [
     { name = "Joshua Lansford" },
 ]
 dependencies = [
-    "mcp>=1.0.0",
+    # Upper bound is load-bearing, not caution. mcp 2.0 removed the low-level
+    # decorator API this server is written against (`@server.list_tools()` /
+    # `@server.call_tool()` are gone; handlers are registered with
+    # `add_request_handler`). `uv.lock` pins 1.27.2, which is why `uv run` and
+    # the tests are fine — but `uvx --from git+...` installs the *tool*, and a
+    # tool install does not read a project lock. It resolved mcp 2.0.0 and the
+    # server died on import, before any protocol traffic, every single launch.
+    "mcp>=1.0.0,<2",
 ]
 
 [project.urls]
